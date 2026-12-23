@@ -1,0 +1,1 @@
+{"name":"app","type":"module","private":true,"dependencies":{"@lingui/cli":"^6.13.0","@lingui/core":"^6.13.0","@lingui/format-po-gettext":"^6.13.0","esbuild":"^0.28.2","vitest":"^5.1.2"}}

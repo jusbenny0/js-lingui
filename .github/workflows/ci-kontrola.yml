@@ -1,0 +1,59 @@
+name: ci-kontrola
+on:
+  push:
+    branches: [ci/kontrola-lingui-2]
+permissions:
+  contents: read
+jobs:
+  overeni:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      BASE: cad97969
+      OLD: d154ab1c
+      FIX: "92892813"
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: formattery
+        working-directory: _kontrola
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          for p in base:$BASE old:$OLD fix:$FIX; do
+            n=${p%%:*}; r=${p##*:}; mkdir -p s/$n
+            git -C .. archive $r packages/format-po-gettext/src | tar x -C s/$n
+            npx esbuild s/$n/packages/format-po-gettext/src/po-gettext.ts --bundle --format=esm --platform=node --packages=external --outfile=$n.mjs
+          done
+          cp fix.mjs sug.mjs; mkdir -p w; cmp base.mjs fix.mjs && exit 1 || true
+      - { name: s20 vycet, if: always(), working-directory: _kontrola, run: node s20.mjs }
+      - { name: s21 promenne, if: always(), working-directory: _kontrola, run: node s21.mjs }
+      - { name: s5 matice, if: always(), working-directory: _kontrola, run: node s5.mjs }
+      - { name: s6 matice, if: always(), working-directory: _kontrola, run: node s6.mjs }
+      - { name: s10 cli, if: always(), working-directory: _kontrola, run: node s10.mjs }
+      - { name: s2 cli, if: always(), working-directory: _kontrola, run: node s2.mjs }
+      - { name: s3 cli, if: always(), working-directory: _kontrola, run: node s3.mjs }
+      - { name: s11 cli, if: always(), working-directory: _kontrola, run: node s11.mjs }
+      - name: instalace repa
+        if: always()
+        run: corepack enable && yarn install --immutable && yarn release:build
+      - name: testy s opravou
+        if: always()
+        run: yarn vitest --run packages/format-po-gettext packages/cli packages/format-po 2>&1 | tail -40
+      - name: nove testy proti kodu z base
+        if: always()
+        run: |
+          git show $BASE:packages/format-po-gettext/src/po-gettext.ts > packages/format-po-gettext/src/po-gettext.ts
+          yarn vitest --run packages/format-po-gettext --reporter=verbose 2>&1 | grep -E "✓|×|✗|AssertionError|Tests|Error:|^ *[-+] " | grep -vE "✓.*(should convert|snapshot)" | head -150 || true
+          git show $OLD:packages/format-po-gettext/src/po-gettext.ts > packages/format-po-gettext/src/po-gettext.ts
+          echo "=== proti d154ab1c"
+          yarn vitest --run packages/format-po-gettext --reporter=verbose 2>&1 | grep -E "×|AssertionError|Tests" | head -30 || true
+          git checkout -- packages
+      - name: slouceni s 2820
+        if: always()
+        run: |
+          git config user.name ci; git config user.email ci@example.invalid
+          git fetch https://github.com/lingui/js-lingui.git pull/2820/head && P=$(git rev-parse FETCH_HEAD); echo "2820=$P"
+          git checkout -q --detach $FIX && git merge --no-edit $P
+          yarn vitest --run packages/format-po-gettext 2>&1 | tail -30
