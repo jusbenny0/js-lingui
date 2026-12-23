@@ -23,7 +23,7 @@ jobs:
           npm ci --ignore-scripts --no-audit --no-fund
           for p in base:$BASE old:$OLD fix:$FIX; do
             n=${p%%:*}; r=${p##*:}; mkdir -p s/$n
-            git -C .. archive $r packages/format-po-gettext/src | tar x -C s/$n
+            git -C .. archive $r packages/format-po-gettext | tar x -C s/$n
             npx esbuild s/$n/packages/format-po-gettext/src/po-gettext.ts --bundle --format=esm --platform=node --packages=external --outfile=$n.mjs
           done
           cp fix.mjs sug.mjs; mkdir -p w; cmp base.mjs fix.mjs && exit 1 || true
@@ -45,7 +45,7 @@ jobs:
         if: always()
         run: |
           git show $BASE:packages/format-po-gettext/src/po-gettext.ts > packages/format-po-gettext/src/po-gettext.ts
-          yarn vitest --run packages/format-po-gettext --reporter=verbose 2>&1 | grep -E "✓|×|✗|AssertionError|Tests|Error:|^ *[-+] " | grep -vE "✓.*(should convert|snapshot)" | head -150 || true
+          yarn vitest --run packages/format-po-gettext --reporter=verbose 2>&1 | grep -E "×|AssertionError|Tests" | head -40 || true
           git show $OLD:packages/format-po-gettext/src/po-gettext.ts > packages/format-po-gettext/src/po-gettext.ts
           echo "=== proti d154ab1c"
           yarn vitest --run packages/format-po-gettext --reporter=verbose 2>&1 | grep -E "×|AssertionError|Tests" | head -30 || true
